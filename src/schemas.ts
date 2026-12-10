@@ -116,7 +116,9 @@ export const PermissionsPolicyViolation = z.preprocess(
 
             columnNumber: z.number().nullish(),
             lineNumber: z.number().nullish(),
-            sourceFile: z.string(),
+
+            // Not set when the violation has no script location
+            sourceFile: z.string().nullish(),
         })
         .passthrough()
 );
@@ -207,9 +209,19 @@ export const DeprecationReport = z.object({
 
     /**
      * Date when the browser version that removes the feature ships,
-     * e.g. `2020-01-01`. Not always known
+     * e.g. `2020-01-01`. Not always known.
+     *
+     * Older Chrome versions send milliseconds since the epoch instead of a
+     * string, which is normalized to an ISO 8601 date
      */
-    anticipatedRemoval: z.string().nullish(),
+    anticipatedRemoval: z.preprocess((value) => {
+        if (typeof value !== 'number') {
+            return value;
+        }
+
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? value : date.toISOString();
+    }, z.string().nullish()),
 
     columnNumber: z.number().nullish(),
     lineNumber: z.number().nullish(),

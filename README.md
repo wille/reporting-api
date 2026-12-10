@@ -83,7 +83,7 @@ Returns Express middleware that accepts incoming reports.
 | `onValidationError` | `(error, body, req) => void` | Called when a report fails Zod validation. |
 | `onError` | `(error, req) => void` | Called when `onReport` or `onValidationError` throws or rejects. Defaults to `console.error`. |
 | `allowedOrigins` | `string \| RegExp \| Array` | Enable CORS for cross-origin reports. Use `'*'` to allow any origin. |
-| `ignoreBrowserExtensions` | `boolean` | Drop CSP violations originating from browser extensions. |
+| `ignoreBrowserExtensions` | `boolean` | Drop reports caused by browser extensions: an extension URL as the report's `sourceFile`, `blockedURL` or `srcAttribute`. |
 | `ignoredDeprecationIds` | `string[]` | Deprecation report IDs to ignore (e.g. `['AttributionReporting', 'Topics']`). |
 | `maxAge` | `number` | Maximum report age in **seconds**. Older buffered reports are dropped. |
 | `debug` | `boolean` | Enable `debug` logging for the `reporting-api:*` namespace. |

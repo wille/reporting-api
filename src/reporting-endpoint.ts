@@ -37,7 +37,8 @@ export interface ReportingEndpointConfig {
     onError?: (error: unknown, req: Request) => any;
 
     /**
-     * Ignore CSP violations from browser extensions
+     * Ignore reports caused by browser extensions, e.g. a CSP violation from
+     * an extension's content script or a blocked `chrome-extension://` iframe
      */
     ignoreBrowserExtensions?: boolean;
 
@@ -69,6 +70,39 @@ export interface ReportingEndpointConfig {
     allowedOrigins?: string | RegExp | (string | RegExp)[];
 }
 
+const BROWSER_EXTENSION_SCHEMES = [
+    'chrome-extension',
+    'moz-extension',
+    'safari-web-extension',
+    // Safari App Extensions, the predecessor of Safari Web Extensions
+    'safari-extension',
+];
+
+/**
+ * Report body fields that point at the resource causing the violation:
+ *
+ * - `sourceFile` the script that triggered it
+ * - `blockedURL` the resource blocked by a CSP or COEP. Legacy `report-uri`
+ *   reports only contain the scheme, e.g. `chrome-extension`
+ * - `srcAttribute` the iframe of a `potential-permissions-policy-violation`
+ */
+const BROWSER_EXTENSION_FIELDS = ['sourceFile', 'blockedURL', 'srcAttribute'];
+
+function isFromBrowserExtension(report: Report): boolean {
+    const body: Record<string, unknown> = report.body;
+
+    return BROWSER_EXTENSION_FIELDS.some((field) => {
+        const value = body[field];
+
+        return (
+            typeof value === 'string' &&
+            BROWSER_EXTENSION_SCHEMES.some(
+                (scheme) => value === scheme || value.startsWith(scheme + ':')
+            )
+        );
+    });
+}
+
 function filterReport(
     report: Report,
     {
@@ -77,18 +111,9 @@ function filterReport(
         ignoredDeprecationIds,
     }: ReportingEndpointConfig
 ): boolean {
-    if (
-        ignoreBrowserExtensions &&
-        'sourceFile' in report.body &&
-        typeof report.body.sourceFile === 'string'
-    ) {
-        if (
-            report.body.sourceFile.startsWith('chrome-extension') ||
-            report.body.sourceFile.startsWith('moz-extension') ||
-            report.body.sourceFile.startsWith('safari-web-extension')
-        ) {
-            return false;
-        }
+    if (ignoreBrowserExtensions && isFromBrowserExtension(report)) {
+        log('browser extension report is ignored %O', report);
+        return false;
     }
 
     // Reporting API v1 `age` is in milliseconds but our settings is in seconds

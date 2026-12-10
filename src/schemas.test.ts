@@ -137,6 +137,46 @@ describe('Parse report', () => {
         } satisfies schemas.Report);
     });
 
+    it('normalizes a numeric anticipatedRemoval sent by older Chrome versions', () => {
+        const report = schemas.Report.parse({
+            type: 'deprecation',
+            age: 0,
+            url: 'https://example.com/',
+            user_agent:
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.93 Safari/537.36',
+            report_format: 'report-to',
+            body: {
+                id: 'WebComponentsV0',
+                anticipatedRemoval: 1614657600000,
+                message: 'Web Components v0 is deprecated',
+            },
+        });
+
+        expect(report.body).toMatchObject({
+            anticipatedRemoval: '2021-03-02T04:00:00.000Z',
+        });
+    });
+
+    it.each([8.64e15 + 1, true, {}])(
+        'rejects a deprecation report with anticipatedRemoval %j',
+        (anticipatedRemoval) => {
+            const result = schemas.Report.safeParse({
+                type: 'deprecation',
+                age: 0,
+                url: 'https://example.com/',
+                user_agent: '',
+                report_format: 'report-to',
+                body: {
+                    id: 'websql',
+                    anticipatedRemoval,
+                    message: 'WebSQL is deprecated',
+                },
+            });
+
+            expect(result.success).toBe(false);
+        }
+    );
+
     it('parses an intervention report', () => {
         schemas.Report.parse({
             type: 'intervention',
@@ -186,6 +226,23 @@ describe('Parse report', () => {
             url: 'https://example.com/',
             user_agent:
                 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36',
+            report_format: 'report-to',
+        } satisfies schemas.Report);
+    });
+
+    it('parses a permissions-policy-violation report without a sourceFile', () => {
+        schemas.Report.parse({
+            age: 0,
+            body: {
+                disposition: 'enforce',
+                message:
+                    'Permissions policy violation: sync-xhr is not allowed in this document.',
+                policyId: 'sync-xhr',
+            },
+            type: 'permissions-policy-violation',
+            url: 'https://example.com/',
+            user_agent:
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36',
             report_format: 'report-to',
         } satisfies schemas.Report);
     });

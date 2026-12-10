@@ -320,6 +320,83 @@ describe('report filtering', () => {
         }
     );
 
+    it('drops reports from a legacy safari-extension:// script', () => {
+        const onReport = vi.fn();
+        const report = structuredClone(extensionReport);
+        (report.body as any).sourceFile =
+            'safari-extension://ABCDEF01-2345/content-script.js';
+
+        call({ onReport, ignoreBrowserExtensions: true }, post([report]));
+
+        expect(onReport).not.toHaveBeenCalled();
+    });
+
+    it('drops CSP reports for a blocked extension resource', () => {
+        const onReport = vi.fn();
+        const report = structuredClone(extensionReport);
+        (report.body as any).sourceFile = 'https://site.example/app.js';
+        (report.body as any).blockedURL =
+            'chrome-extension://abcdefg/font.woff2';
+
+        call({ onReport, ignoreBrowserExtensions: true }, post([report]));
+
+        expect(onReport).not.toHaveBeenCalled();
+    });
+
+    it('drops report-uri reports where blocked-uri is only the extension scheme', () => {
+        const onReport = vi.fn();
+        const { res } = call(
+            { onReport, ignoreBrowserExtensions: true },
+            {
+                method: 'POST',
+                headers: { 'content-type': 'application/csp-report' },
+                body: {
+                    'csp-report': {
+                        'blocked-uri': 'moz-extension',
+                        'document-uri': 'https://site.example/page',
+                        'effective-directive': 'font-src',
+                        'original-policy': "font-src 'self'",
+                        disposition: 'enforce',
+                    },
+                },
+            }
+        );
+
+        expect(res.statusCode).toBe(200);
+        expect(onReport).not.toHaveBeenCalled();
+    });
+
+    it('drops potential-permissions-policy-violation reports for an extension iframe', () => {
+        const onReport = vi.fn();
+        const report = validReport({
+            type: 'potential-permissions-policy-violation',
+            body: {
+                allowAttribute: 'clipboard-write',
+                disposition: 'enforce',
+                message: 'Potential permissions policy violation',
+                policyId: 'clipboard-write',
+                srcAttribute: 'chrome-extension://abcdefg/frame.html',
+            },
+        });
+
+        call({ onReport, ignoreBrowserExtensions: true }, post([report]));
+
+        expect(onReport).not.toHaveBeenCalled();
+    });
+
+    it('keeps reports that only mention an extension scheme inside a URL', () => {
+        const onReport = vi.fn();
+        const report = structuredClone(extensionReport);
+        (report.body as any).sourceFile =
+            'https://site.example/chrome-extension://abcdefg/content.js';
+        (report.body as any).blockedURL =
+            'https://chrome-extension.example/script.js';
+
+        call({ onReport, ignoreBrowserExtensions: true }, post([report]));
+
+        expect(onReport).toHaveBeenCalledOnce();
+    });
+
     it('delivers extension reports when ignoreBrowserExtensions is off', () => {
         const onReport = vi.fn();
         call({ onReport }, post([extensionReport]));
