@@ -176,7 +176,9 @@ export const PotentialPermissionsPolicyViolation = z
         disposition: z.enum(['report', 'enforce']),
         message: z.string(),
         policyId: z.string(),
-        srcAttribute: z.string(),
+
+        // Not set when the iframe has no `src`, e.g. a `srcdoc` iframe
+        srcAttribute: z.string().nullish(),
     })
     .passthrough();
 export type PotentialPermissionsPolicyViolation = z.infer<

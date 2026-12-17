@@ -287,6 +287,24 @@ describe('Parse report', () => {
         ).toThrow();
     });
 
+    it('parses a potential-permissions-policy-violation report without a srcAttribute', () => {
+        schemas.Report.parse({
+            age: 7347,
+            body: {
+                allowAttribute: 'clipboard-write',
+                disposition: 'enforce',
+                message:
+                    'Potential permissions policy violation: clipboard-write is not allowed in this document.',
+                policyId: 'clipboard-write',
+            },
+            type: 'potential-permissions-policy-violation',
+            url: 'https://example.com/',
+            user_agent:
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0',
+            report_format: 'report-to',
+        } satisfies schemas.Report);
+    });
+
     it('parses a document-policy-violation report', () => {
         schemas.Report.parse({
             age: 420,
